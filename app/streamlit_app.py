@@ -1,0 +1,178 @@
+"""Web demo: chat on the left, the live memory store on the right.
+
+    streamlit run app/streamlit_app.py
+"""
+
+from __future__ import annotations
+
+from html import escape
+
+import streamlit as st
+
+from mnemo.agent import ChatAgent
+from mnemo.config import Settings
+from mnemo.llm import ConfigError, OpenAICompatibleLLM
+from mnemo.memory import Memory, MemoryEvent
+
+st.set_page_config(page_title="Mnemo", layout="wide")
+
+# Colours are translucent so they read well on both the light and dark Streamlit themes.
+st.markdown(
+    """
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap');
+      html, body, [class*="css"], .stMarkdown, .stChatMessage, input, textarea, button {
+        font-family: 'Inter', system-ui, sans-serif !important;
+      }
+      .block-container { padding-top: 2.5rem; max-width: 1280px; }
+      h1, h2, h3 { font-weight: 600 !important; letter-spacing: -0.01em; }
+
+      .brand { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+      .brand-sub { opacity: .6; font-size: .85rem; margin: .15rem 0 1.25rem; }
+      .section-label {
+        font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+        opacity: .55; margin: 0 0 .75rem;
+      }
+
+      .mem-card {
+        border: 1px solid rgba(128,128,128,.22); border-radius: 10px;
+        padding: .7rem .9rem; margin-bottom: .5rem;
+      }
+      .mem-text { font-size: .95rem; line-height: 1.4; }
+      .mem-meta { font-size: .72rem; opacity: .5; margin-top: .2rem; font-family: 'JetBrains Mono', monospace; }
+
+      .tag {
+        display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: .64rem;
+        font-weight: 500; letter-spacing: .05em; padding: .1rem .4rem; border-radius: 4px;
+        margin-right: .45rem; vertical-align: 1px;
+      }
+      .tag-ADD    { color: #2f9e6e; background: rgba(47,158,110,.12); }
+      .tag-UPDATE { color: #c08a1e; background: rgba(192,138,30,.13); }
+      .tag-DELETE { color: #d0524a; background: rgba(208,82,74,.12); }
+      .tag-RECALL { color: #6b7cd6; background: rgba(107,124,214,.13); }
+
+      .note { font-size: .8rem; opacity: .85; margin: .25rem 0; }
+      .note s { opacity: .6; }
+      .empty { font-size: .88rem; opacity: .55; padding: 1rem 0; }
+      .hist { font-size: .8rem; margin: .3rem 0; opacity: .85; }
+
+      div[data-testid="stButton"] button[kind="tertiary"] { opacity: .45; padding: 0 .25rem; }
+      div[data-testid="stButton"] button[kind="tertiary"]:hover { opacity: 1; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+@st.cache_resource(show_spinner="Loading embedding model and vector store...")
+def load() -> tuple[Memory, OpenAICompatibleLLM, Settings]:
+    settings = Settings.from_env()
+    memory = Memory.from_settings(settings)
+    llm = OpenAICompatibleLLM(settings.llm_base_url, settings.llm_api_key, settings.effective_chat_model)
+    return memory, llm, settings
+
+
+def tag(name: str) -> str:
+    return f'<span class="tag tag-{name}">{name}</span>'
+
+
+def event_html(e: MemoryEvent) -> str:
+    if e.event == "UPDATE":
+        body = f"<s>{escape(e.previous_text or '')}</s> &rarr; {escape(e.text or '')}"
+    elif e.event == "DELETE":
+        body = f"<s>{escape(e.previous_text or '')}</s>"
+    else:
+        body = escape(e.text or "")
+    return f'<div class="note">{tag(e.event)}{body}</div>'
+
+
+try:
+    memory, chat_llm, settings = load()
+except ConfigError as exc:
+    st.error(str(exc))
+    st.stop()
+
+# -- sidebar -----------------------------------------------------------------------
+with st.sidebar:
+    st.markdown('<p class="brand">Mnemo</p><p class="brand-sub">Long-term memory for LLM agents</p>',
+                unsafe_allow_html=True)
+    user_id = st.text_input("User", value="demo").strip() or "demo"
+    st.write("")
+    if st.button("New conversation", help="Clears the chat; long-term memory stays", use_container_width=True):
+        st.session_state.pop(f"agent:{user_id}", None)
+        st.session_state.pop(f"log:{user_id}", None)
+        st.rerun()
+    if st.button("Clear all memories", use_container_width=True):
+        memory.reset(user_id)
+        st.rerun()
+    st.divider()
+    st.caption(f"Model  \n`{settings.llm_model}`")
+    st.caption(f"Embeddings  \n`{settings.embed_model}`")
+
+agent_key, log_key = f"agent:{user_id}", f"log:{user_id}"
+if agent_key not in st.session_state:
+    st.session_state[agent_key] = ChatAgent(memory, chat_llm, user_id, recall_limit=settings.search_limit)
+    st.session_state[log_key] = []
+agent: ChatAgent = st.session_state[agent_key]
+chat_log: list[dict] = st.session_state[log_key]
+
+chat_col, mem_col = st.columns([3, 2], gap="large")
+
+# -- chat --------------------------------------------------------------------------
+with chat_col:
+    st.markdown('<p class="section-label">Conversation</p>', unsafe_allow_html=True)
+    if not chat_log:
+        st.markdown(
+            '<div class="empty">Tell the assistant something about yourself, start a new '
+            "conversation from the sidebar, then ask what it remembers.</div>",
+            unsafe_allow_html=True,
+        )
+    for entry in chat_log:
+        with st.chat_message(entry["role"], avatar=None):
+            st.markdown(entry["content"])
+            if entry.get("notes"):
+                st.markdown("".join(entry["notes"]), unsafe_allow_html=True)
+
+    if prompt := st.chat_input("Message"):
+        chat_log.append({"role": "user", "content": prompt})
+        try:
+            with st.spinner("Thinking"):
+                turn = agent.chat(prompt)
+        except Exception as exc:
+            chat_log.pop()
+            st.error(f"LLM call failed: {exc}")
+        else:
+            notes = []
+            if turn.recalled:
+                recalled = " &middot; ".join(escape(r.text) for r in turn.recalled)
+                notes.append(f'<div class="note">{tag("RECALL")}{recalled}</div>')
+            notes += [event_html(e) for e in turn.events]
+            chat_log.append({"role": "assistant", "content": turn.reply, "notes": notes})
+            st.rerun()
+
+# -- memory panel ------------------------------------------------------------------
+with mem_col:
+    records = memory.get_all(user_id)
+    st.markdown(f'<p class="section-label">Memory &nbsp;{len(records)}</p>', unsafe_allow_html=True)
+    if not records:
+        st.markdown('<div class="empty">Nothing remembered yet.</div>', unsafe_allow_html=True)
+    for r in records:
+        text_col, btn_col = st.columns([12, 2], vertical_alignment="center")
+        text_col.markdown(
+            f'<div class="mem-card"><div class="mem-text">{escape(r.text)}</div>'
+            f'<div class="mem-meta">{r.id[:8]} &middot; {r.updated_at[:16].replace("T", " ")}</div></div>',
+            unsafe_allow_html=True,
+        )
+        if btn_col.button("Forget", key=f"del-{r.id}", type="tertiary"):
+            memory.delete(r.id)
+            st.rerun()
+
+    st.write("")
+    with st.expander("Change history"):
+        rows = memory.history.for_user(user_id, 50)
+        if not rows:
+            st.markdown('<div class="empty">No changes yet.</div>', unsafe_allow_html=True)
+        for h in rows:
+            old, new = escape(h["old_text"] or ""), escape(h["new_text"] or "")
+            body = f"<s>{old}</s> &rarr; {new}" if old and new else (f"<s>{old}</s>" if old else new)
+            st.markdown(f'<div class="hist">{tag(h["event"])}{body}</div>', unsafe_allow_html=True)

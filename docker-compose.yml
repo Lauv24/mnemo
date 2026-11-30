@@ -1,0 +1,15 @@
+# Optional: run Qdrant as a server instead of the embedded on-disk store.
+# Needed if several processes (e.g. the web UI and the MCP server) share memory at once.
+#   docker compose up -d     then set MNEMO_QDRANT_URL=http://localhost:6333
+#   dashboard: http://localhost:6333/dashboard
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:

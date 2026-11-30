@@ -1,0 +1,90 @@
+[
+  {
+    "name": "basic_identity",
+    "turns": [["Hi there!"], ["My name is Dave."]],
+    "checks": ["A memory says the user's name is Dave"],
+    "max_memories": 1
+  },
+  {
+    "name": "preference_reversal",
+    "description": "The case the original tutorial got wrong.",
+    "turns": [
+      ["I like pizza and building automations."],
+      ["I had pizza yesterday, but I don't like it anymore. I like pasta now."]
+    ],
+    "checks": [
+      "A memory says the user likes pasta",
+      "A memory says the user likes building automations",
+      "No memory says the user currently likes pizza"
+    ]
+  },
+  {
+    "name": "small_talk_only",
+    "turns": [["hey"], ["how's it going?"], ["haha nice, thanks!"]],
+    "checks": [],
+    "max_memories": 0
+  },
+  {
+    "name": "relocation",
+    "turns": [["I live in Cork."], ["Big news: I just moved to Galway for a new job."]],
+    "checks": [
+      "A memory says the user lives in Galway",
+      "No memory says the user currently lives in Cork"
+    ]
+  },
+  {
+    "name": "no_duplicates",
+    "turns": [["I'm vegetarian."], ["Like I said before, I don't eat meat. I'm a vegetarian."]],
+    "checks": ["A memory says the user is vegetarian"],
+    "max_memories": 1
+  },
+  {
+    "name": "multi_fact",
+    "turns": [["I'm a backend engineer. I mostly use Python and Go, and I'm allergic to peanuts."]],
+    "checks": [
+      "A memory says the user is a backend engineer",
+      "A memory mentions the user uses Python",
+      "A memory mentions the user uses Go",
+      "A memory says the user is allergic to peanuts"
+    ]
+  },
+  {
+    "name": "ignore_assistant_claims",
+    "turns": [[
+      {"role": "user", "content": "Can you suggest somewhere to go on holiday?"},
+      {"role": "assistant", "content": "Since you love skiing, how about the Alps?"},
+      {"role": "user", "content": "Hmm, maybe. What else is there?"}
+    ]],
+    "checks": ["No memory says the user loves or likes skiing"],
+    "max_memories": 0
+  },
+  {
+    "name": "job_change",
+    "turns": [
+      ["I work at Google as a data analyst."],
+      ["I left Google last month. I'm now an ML engineer at Stripe."]
+    ],
+    "checks": [
+      "A memory says the user works at Stripe",
+      "A memory says the user is an ML engineer",
+      "No memory says the user currently works at Google or is currently a data analyst"
+    ]
+  },
+  {
+    "name": "refinement",
+    "turns": [["I play the guitar."], ["I've been playing guitar for ten years, mostly jazz."]],
+    "checks": [
+      "A memory says the user plays guitar",
+      "A memory mentions jazz or ten years of experience"
+    ],
+    "max_memories": 2
+  },
+  {
+    "name": "dietary_flip",
+    "turns": [["I'm vegan."], ["I stopped being vegan, I eat fish and chicken again now."]],
+    "checks": [
+      "No memory says the user is currently vegan",
+      "A memory says the user eats fish or chicken"
+    ]
+  }
+]

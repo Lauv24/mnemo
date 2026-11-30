@@ -1,0 +1,61 @@
+"""Configuration, read from environment variables (or a .env file)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _env(name: str, default: str | None = None) -> str | None:
+    value = os.getenv(name)
+    return value if value not in (None, "") else default
+
+
+@dataclass(frozen=True)
+class Settings:
+    # Any OpenAI-compatible chat endpoint. Defaults to Groq's free tier.
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_api_key: str | None = None
+    # Model used for memory operations (fact extraction + update decisions).
+    llm_model: str = "openai/gpt-oss-120b"
+    # Model used to talk to the user. Defaults to llm_model.
+    chat_model: str | None = None
+
+    # Local embedding model (runs on CPU via fastembed, no API key needed).
+    embed_model: str = "BAAI/bge-small-en-v1.5"
+
+    # Vector store: Qdrant server if qdrant_url is set, otherwise embedded on disk.
+    qdrant_url: str | None = None
+    qdrant_api_key: str | None = None
+    qdrant_path: str = "./data/qdrant"
+    collection: str = "mnemo_memories"
+
+    # SQLite audit log of every ADD / UPDATE / DELETE.
+    history_db: str = "./data/history.sqlite"
+
+    search_limit: int = 5
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        defaults = cls()
+        return cls(
+            llm_base_url=_env("MNEMO_LLM_BASE_URL", defaults.llm_base_url),
+            llm_api_key=_env("MNEMO_LLM_API_KEY"),
+            llm_model=_env("MNEMO_LLM_MODEL", defaults.llm_model),
+            chat_model=_env("MNEMO_CHAT_MODEL"),
+            embed_model=_env("MNEMO_EMBED_MODEL", defaults.embed_model),
+            qdrant_url=_env("MNEMO_QDRANT_URL"),
+            qdrant_api_key=_env("MNEMO_QDRANT_API_KEY"),
+            qdrant_path=_env("MNEMO_QDRANT_PATH", defaults.qdrant_path),
+            collection=_env("MNEMO_COLLECTION", defaults.collection),
+            history_db=_env("MNEMO_HISTORY_DB", defaults.history_db),
+            search_limit=int(_env("MNEMO_SEARCH_LIMIT", str(defaults.search_limit))),
+        )
+
+    @property
+    def effective_chat_model(self) -> str:
+        return self.chat_model or self.llm_model
