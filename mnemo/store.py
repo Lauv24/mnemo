@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -50,6 +51,8 @@ class QdrantStore:
                 client = QdrantClient(path=path)
         self.client = client
         self.collection = collection
+        # Streamlit serves each visitor on its own thread; the embedded client is not thread-safe.
+        self._lock = threading.RLock()
         self.dim = dim
 
         if not client.collection_exists(collection):
@@ -103,43 +106,49 @@ class QdrantStore:
             "created_at": record.created_at,
             "updated_at": record.updated_at,
         }
-        self.client.upsert(
-            collection_name=self.collection,
-            points=[self._models.PointStruct(id=record.id, vector=vector, payload=payload)],
-        )
+        with self._lock:
+            self.client.upsert(
+                collection_name=self.collection,
+                points=[self._models.PointStruct(id=record.id, vector=vector, payload=payload)],
+            )
 
     def get(self, memory_id: str) -> MemoryRecord | None:
-        points = self.client.retrieve(self.collection, ids=[memory_id], with_payload=True)
+        with self._lock:
+            points = self.client.retrieve(self.collection, ids=[memory_id], with_payload=True)
         return self._to_record(points[0]) if points else None
 
     def delete(self, memory_id: str) -> None:
-        self.client.delete(
-            collection_name=self.collection,
-            points_selector=self._models.PointIdsList(points=[memory_id]),
-        )
+        with self._lock:
+            self.client.delete(
+                collection_name=self.collection,
+                points_selector=self._models.PointIdsList(points=[memory_id]),
+            )
 
     def search(self, vector: list[float], user_id: str, limit: int = 5) -> list[MemoryRecord]:
-        result = self.client.query_points(
-            collection_name=self.collection,
-            query=vector,
-            query_filter=self._user_filter(user_id),
-            limit=limit,
-            with_payload=True,
-        )
+        with self._lock:
+            result = self.client.query_points(
+                collection_name=self.collection,
+                query=vector,
+                query_filter=self._user_filter(user_id),
+                limit=limit,
+                with_payload=True,
+            )
         return [self._to_record(p) for p in result.points]
 
     def list(self, user_id: str, limit: int = 1000) -> list[MemoryRecord]:
-        points, _ = self.client.scroll(
-            collection_name=self.collection,
-            scroll_filter=self._user_filter(user_id),
-            limit=limit,
-            with_payload=True,
-        )
+        with self._lock:
+            points, _ = self.client.scroll(
+                collection_name=self.collection,
+                scroll_filter=self._user_filter(user_id),
+                limit=limit,
+                with_payload=True,
+            )
         records = [self._to_record(p) for p in points]
         return sorted(records, key=lambda r: r.created_at)
 
     def delete_user(self, user_id: str) -> None:
-        self.client.delete(
-            collection_name=self.collection,
-            points_selector=self._models.FilterSelector(filter=self._user_filter(user_id)),
-        )
+        with self._lock:
+            self.client.delete(
+                collection_name=self.collection,
+                points_selector=self._models.FilterSelector(filter=self._user_filter(user_id)),
+            )

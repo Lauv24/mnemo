@@ -5,14 +5,31 @@
 
 from __future__ import annotations
 
+import os
+import uuid
 from html import escape
 
 import streamlit as st
 
-from mnemo.agent import ChatAgent
-from mnemo.config import Settings
-from mnemo.llm import ConfigError, OpenAICompatibleLLM
-from mnemo.memory import Memory, MemoryEvent
+
+def _load_secrets_into_env() -> None:
+    """On Streamlit Cloud, settings live in the app's Secrets box; expose them as env vars."""
+    try:
+        for key, value in st.secrets.items():
+            if key.startswith("MNEMO_") and isinstance(value, (str, int, float, bool)):
+                os.environ.setdefault(key, str(value))
+    except Exception:  # no secrets file locally: fall back to .env / environment
+        pass
+
+
+_load_secrets_into_env()
+
+from mnemo.agent import ChatAgent  # noqa: E402  (settings must be in env first)
+from mnemo.config import Settings  # noqa: E402
+from mnemo.llm import ConfigError, OpenAICompatibleLLM  # noqa: E402
+from mnemo.memory import Memory, MemoryEvent  # noqa: E402
+
+MAX_MESSAGE_CHARS = 1000
 
 st.set_page_config(page_title="Mnemo", layout="wide")
 
@@ -102,7 +119,16 @@ except ConfigError as exc:
 with st.sidebar:
     st.markdown('<p class="brand">Mnemo</p><p class="brand-sub">Long-term memory for LLM agents</p>',
                 unsafe_allow_html=True)
-    user_id = st.text_input("User", value="demo").strip() or "demo"
+    if settings.public_demo:
+        # Each browser session gets its own memory space; visitors never see each other.
+        user_id = st.session_state.setdefault("visitor_id", f"visitor-{uuid.uuid4().hex[:12]}")
+        st.markdown(
+            '<div class="note">Your memories are private to this browser session and are '
+            "cleared when the app restarts.</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        user_id = st.text_input("User", value="demo").strip() or "demo"
     st.write("")
     if st.button("New conversation", help="Clears the chat; long-term memory stays", use_container_width=True):
         st.session_state.pop(f"agent:{user_id}", None)
@@ -140,14 +166,28 @@ with chat_col:
             if entry.get("notes"):
                 st.markdown("".join(entry["notes"]), unsafe_allow_html=True)
 
-    if prompt := st.chat_input("Message"):
+    sent = st.session_state.get("messages_sent", 0)
+    limit_reached = settings.public_demo and sent >= settings.demo_message_limit
+    if limit_reached:
+        st.markdown(
+            f'<div class="empty">This demo allows {settings.demo_message_limit} messages per '
+            "session. Clone the repo to run it without limits.</div>",
+            unsafe_allow_html=True,
+        )
+    prompt = st.chat_input("Message", max_chars=MAX_MESSAGE_CHARS, disabled=limit_reached)
+    if prompt:
+        st.session_state["messages_sent"] = sent + 1
         chat_log.append({"role": "user", "content": prompt})
         try:
             with st.spinner("Thinking"):
                 turn = agent.chat(prompt)
         except Exception as exc:
             chat_log.pop()
-            st.error(f"LLM call failed: {exc}")
+            st.session_state["messages_sent"] = sent
+            if settings.public_demo:
+                st.error("The model is busy (free-tier rate limit). Please try again in a minute.")
+            else:
+                st.error(f"LLM call failed: {exc}")
         else:
             notes = []
             if turn.recalled:

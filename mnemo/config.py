@@ -39,6 +39,11 @@ class Settings:
 
     search_limit: int = 5
 
+    # Public demo mode (web app): every visitor gets a private, random memory space,
+    # the user switcher is hidden, and messages per visitor session are capped.
+    public_demo: bool = False
+    demo_message_limit: int = 25
+
     @classmethod
     def from_env(cls) -> "Settings":
         defaults = cls()
@@ -54,6 +59,8 @@ class Settings:
             collection=_env("MNEMO_COLLECTION", defaults.collection),
             history_db=_env("MNEMO_HISTORY_DB", defaults.history_db),
             search_limit=int(_env("MNEMO_SEARCH_LIMIT", str(defaults.search_limit))),
+            public_demo=(_env("MNEMO_PUBLIC_DEMO", "") or "").lower() in ("1", "true", "yes"),
+            demo_message_limit=int(_env("MNEMO_DEMO_MESSAGE_LIMIT", str(defaults.demo_message_limit))),
         )
 
     @property

@@ -208,6 +208,23 @@ All settings are environment variables (see [`.env.example`](.env.example)). Swa
 changing three lines — Groq, Gemini, OpenAI, OpenRouter and Ollama all work through the
 OpenAI-compatible API.
 
+## Deploying the web demo
+
+The web app deploys to [Streamlit Community Cloud](https://share.streamlit.io) for free:
+
+1. New app from this repo, main file `app/streamlit_app.py`, Python 3.12.
+2. In the app's **Secrets**, add:
+   ```toml
+   MNEMO_LLM_API_KEY = "gsk_..."
+   MNEMO_PUBLIC_DEMO = "true"
+   ```
+
+Public demo mode gives every visitor a private, random memory space (nobody sees anyone
+else's memories), hides the user switcher, and caps messages per session to protect the free
+API quota. Storage on Streamlit Cloud is temporary; set `MNEMO_QDRANT_URL` and
+`MNEMO_QDRANT_API_KEY` to a free [Qdrant Cloud](https://cloud.qdrant.io) cluster to persist it.
+Every push to `main` redeploys automatically.
+
 ## Acknowledgements
 
 The two-phase extract/update approach is inspired by the
