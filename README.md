@@ -3,8 +3,10 @@
 **Self-updating long-term memory for LLM agents.**
 
 LLM agents forget everything when the chat window closes. **Mnemo** gives them a memory that
-*learns, corrects itself and forgets* â€” like ChatGPT's memory feature, but open, inspectable and
+*learns, corrects itself and forgets* — like ChatGPT's memory feature, but open, inspectable and
 free to run.
+
+![Mnemo web demo: the user says they no longer like pizza; the memory panel deletes "Likes pizza" and adds "Likes pasta", and a fresh conversation recalls it](docs/demo.gif)
 
 A real session (terminal client, `openai/gpt-oss-120b` on Groq, replies shortened):
 
@@ -34,22 +36,22 @@ bot> One-pot creamy tomato basil pasta...
 ```
 
 Built from scratch (no Mem0 / LangChain dependency) as a study of how production memory layers
-work â€” and with an **evaluation suite that measures** whether the memory stays correct.
+work — and with an **evaluation suite that measures** whether the memory stays correct.
 
 ## Features
 
-- **Fact extraction** â€” turns conversations into short, durable facts; ignores small talk and
+- **Fact extraction** — turns conversations into short, durable facts; ignores small talk and
   claims the *assistant* made that the user never confirmed.
-- **Self-correcting updates** â€” every new fact is compared with related memories and an LLM
+- **Self-correcting updates** — every new fact is compared with related memories and an LLM
   decides **ADD / UPDATE / DELETE**, so "moved to Galway" *replaces* "lives in Cork" instead of
   piling up contradictions.
-- **Semantic recall** â€” relevant memories are retrieved with local embeddings and injected into
+- **Semantic recall** — relevant memories are retrieved with local embeddings and injected into
   the agent's system prompt each turn.
-- **Audit log** â€” every change is recorded in SQLite (`old â†’ new`), so memory is never a black box.
-- **Multi-user** â€” memories are isolated per `user_id`.
-- **Three interfaces** â€” terminal chat, Streamlit web UI with a live memory panel, and an
+- **Audit log** — every change is recorded in SQLite (`old → new`), so memory is never a black box.
+- **Multi-user** — memories are isolated per `user_id`.
+- **Three interfaces** — terminal chat, Streamlit web UI with a live memory panel, and an
   **MCP server** so Claude Desktop / Cursor / any MCP client can use it as memory.
-- **100% free to run** â€” Groq free tier (or Gemini / local Ollama), CPU embeddings, embedded Qdrant.
+- **100% free to run** — Groq free tier (or Gemini / local Ollama), CPU embeddings, embedded Qdrant.
   No GPU, no Docker required.
 
 ## How it works
@@ -98,7 +100,7 @@ mnemo --user dave
 
 Commands: `/memories`, `/history`, `/forget <id>`, `/new` (new conversation, keep memory), `/reset`, `/quit`.
 
-**Web UI** â€” chat on the left, live memory + change history on the right
+**Web UI** — chat on the left, live memory + change history on the right
 
 ```bash
 streamlit run app/streamlit_app.py
@@ -115,7 +117,7 @@ memory.search("what snacks are safe?", user_id="dave")
 # [MemoryRecord(text='Is allergic to peanuts', score=0.71, ...), ...]
 ```
 
-**MCP server** â€” add to Claude Desktop's `claude_desktop_config.json`:
+**MCP server** — add to Claude Desktop's `claude_desktop_config.json`:
 
 ```json
 {
@@ -203,7 +205,7 @@ tests/            # offline unit tests
 ## Configuration
 
 All settings are environment variables (see [`.env.example`](.env.example)). Swap providers by
-changing three lines â€” Groq, Gemini, OpenAI, OpenRouter and Ollama all work through the
+changing three lines — Groq, Gemini, OpenAI, OpenRouter and Ollama all work through the
 OpenAI-compatible API.
 
 ## Acknowledgements
