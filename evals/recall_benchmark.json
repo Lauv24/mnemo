@@ -1,0 +1,42 @@
+{
+  "memories": [
+    "Name is Priya",
+    "Lives in Dublin",
+    "Works as a nurse at St James's Hospital",
+    "Works night shifts most weeks",
+    "Is vegetarian",
+    "Is allergic to peanuts",
+    "Likes Italian food, especially risotto",
+    "Has a dog named Biscuit",
+    "Training for the Dublin Marathon in October",
+    "Runs three times a week",
+    "Learning Spanish on Duolingo",
+    "Planning a trip to Barcelona in May",
+    "Prefers concise answers",
+    "Uses an iPhone 15",
+    "Sister Anya lives in London",
+    "Favourite band is Fleetwood Mac"
+  ],
+  "queries": [
+    {"q": "What's my name?", "relevant": ["Name is Priya"]},
+    {"q": "Where do I live?", "relevant": ["Lives in Dublin"]},
+    {"q": "What do I do for work?", "relevant": ["Works as a nurse at St James's Hospital", "Works night shifts most weeks"]},
+    {"q": "What should I cook for dinner tonight?", "relevant": ["Is vegetarian", "Is allergic to peanuts", "Likes Italian food, especially risotto"]},
+    {"q": "Can you suggest a snack?", "relevant": ["Is vegetarian", "Is allergic to peanuts"]},
+    {"q": "Recommend a restaurant for Saturday", "relevant": ["Is vegetarian", "Is allergic to peanuts", "Likes Italian food, especially risotto", "Lives in Dublin"]},
+    {"q": "Help me plan my training this week", "relevant": ["Training for the Dublin Marathon in October", "Runs three times a week", "Works night shifts most weeks"]},
+    {"q": "How do I say 'where is the beach' in Spanish?", "relevant": ["Learning Spanish on Duolingo", "Planning a trip to Barcelona in May"]},
+    {"q": "What should I pack for my holiday?", "relevant": ["Planning a trip to Barcelona in May"]},
+    {"q": "Who looks after my pet when I travel?", "relevant": ["Has a dog named Biscuit", "Planning a trip to Barcelona in May"]},
+    {"q": "Any tips for sleeping after a long shift?", "relevant": ["Works night shifts most weeks", "Works as a nurse at St James's Hospital"]},
+    {"q": "Make me a playlist", "relevant": ["Favourite band is Fleetwood Mac"]},
+    {"q": "My phone battery drains fast, what can I do?", "relevant": ["Uses an iPhone 15"]},
+    {"q": "Gift ideas for my sister", "relevant": ["Sister Anya lives in London"]},
+    {"q": "Explain this in detail please", "relevant": ["Prefers concise answers"]},
+    {"q": "What is the capital of Australia?", "relevant": []},
+    {"q": "Write a haiku about autumn", "relevant": []},
+    {"q": "How does photosynthesis work?", "relevant": []},
+    {"q": "Convert 50 euros to dollars", "relevant": []},
+    {"q": "What's 17 times 23?", "relevant": []}
+  ]
+}

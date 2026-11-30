@@ -20,8 +20,9 @@ class Settings:
     # Any OpenAI-compatible chat endpoint. Defaults to Groq's free tier.
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: str | None = None
-    # Model used for memory operations (fact extraction + update decisions).
-    llm_model: str = "openai/gpt-oss-120b"
+    # Model used for memory operations (fact extraction + update decisions). gpt-oss-20b scored within
+    # one scenario of 120b on the eval suite at ~3.5x lower latency (see README, Evaluation).
+    llm_model: str = "openai/gpt-oss-20b"
     # Model used to talk to the user. Defaults to llm_model.
     chat_model: str | None = None
 
@@ -38,6 +39,9 @@ class Settings:
     history_db: str = "./data/history.sqlite"
 
     search_limit: int = 5
+    # Recalled memories scoring below this cosine similarity are dropped. 0.50 maximised
+    # recall-weighted F2 on evals/recall_benchmark.json (see evals/run_recall.py).
+    recall_min_score: float = 0.50
 
     # Public demo mode (web app): every visitor gets a private, random memory space,
     # the user switcher is hidden, and messages per visitor session are capped.
@@ -59,6 +63,7 @@ class Settings:
             collection=_env("MNEMO_COLLECTION", defaults.collection),
             history_db=_env("MNEMO_HISTORY_DB", defaults.history_db),
             search_limit=int(_env("MNEMO_SEARCH_LIMIT", str(defaults.search_limit))),
+            recall_min_score=float(_env("MNEMO_RECALL_MIN_SCORE", str(defaults.recall_min_score))),
             public_demo=(_env("MNEMO_PUBLIC_DEMO", "") or "").lower() in ("1", "true", "yes"),
             demo_message_limit=int(_env("MNEMO_DEMO_MESSAGE_LIMIT", str(defaults.demo_message_limit))),
         )

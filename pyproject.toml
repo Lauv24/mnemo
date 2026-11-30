@@ -19,9 +19,9 @@ dependencies = [
 
 [project.optional-dependencies]
 mcp = ["mcp>=2.0,<3"]
-ui = ["streamlit>=1.36"]
-dev = ["pytest>=8"]
-all = ["mcp>=2.0,<3", "streamlit>=1.36", "pytest>=8"]
+ui = ["streamlit>=1.46"]
+dev = ["pytest>=8", "matplotlib>=3.8"]
+all = ["mcp>=2.0,<3", "streamlit>=1.46", "pytest>=8", "matplotlib>=3.8"]
 
 [project.scripts]
 mnemo = "mnemo.cli:main"

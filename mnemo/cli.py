@@ -53,7 +53,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{RED}{exc}{RESET}", file=sys.stderr)
         return 1
 
-    agent = ChatAgent(memory, chat_llm, args.user, recall_limit=settings.search_limit)
+    agent = ChatAgent(
+        memory, chat_llm, args.user,
+        recall_limit=settings.search_limit, min_score=settings.recall_min_score,
+    )
     print(f"{CYAN}Mnemo{RESET} - chatting as '{args.user}'. Type /help for commands.\n")
     try:
         return _loop(agent, memory, args)

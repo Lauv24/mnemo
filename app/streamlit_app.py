@@ -29,6 +29,8 @@ from mnemo.config import Settings  # noqa: E402
 from mnemo.llm import ConfigError, OpenAICompatibleLLM  # noqa: E402
 from mnemo.memory import Memory, MemoryEvent  # noqa: E402
 
+import analytics  # noqa: E402  (app/analytics.py; Streamlit puts the script folder on sys.path)
+
 MAX_MESSAGE_CHARS = 1000
 
 st.set_page_config(page_title="Mnemo", layout="wide")
@@ -63,10 +65,20 @@ st.markdown(
         font-weight: 500; letter-spacing: .05em; padding: .1rem .4rem; border-radius: 4px;
         margin-right: .45rem; vertical-align: 1px;
       }
-      .tag-ADD    { color: #2f9e6e; background: rgba(47,158,110,.12); }
-      .tag-UPDATE { color: #c08a1e; background: rgba(192,138,30,.13); }
-      .tag-DELETE { color: #d0524a; background: rgba(208,82,74,.12); }
-      .tag-RECALL { color: #6b7cd6; background: rgba(107,124,214,.13); }
+      /* Same hues as the analytics charts (validated categorical slots 1, 2, 3, 7).
+         Text stays in ink; the colour sits on the edge and wash, never on the text. */
+      .tag-ADD    { background: rgba(42,120,214,.14);  box-shadow: inset 3px 0 0 #2a78d6; }
+      .tag-UPDATE { background: rgba(235,104,52,.14);  box-shadow: inset 3px 0 0 #eb6834; }
+      .tag-DELETE { background: rgba(27,175,122,.14);  box-shadow: inset 3px 0 0 #1baf7a; }
+      .tag-RECALL { background: rgba(98,80,214,.14);   box-shadow: inset 3px 0 0 #6250d6; }
+      .tag { padding-left: .55rem; }
+
+      .kpi { border: 1px solid rgba(128,128,128,.22); border-radius: 10px; padding: .8rem 1rem; }
+      .kpi-label { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
+      .kpi-value { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; margin-top: .15rem; }
+      .kpi-sub { font-size: .75rem; opacity: .55; }
+      .chart-title { font-size: .95rem; font-weight: 600; margin: 1.2rem 0 .1rem; }
+      .chart-sub { font-size: .8rem; opacity: .6; margin-bottom: .4rem; }
 
       .note { font-size: .8rem; opacity: .85; margin: .25rem 0; }
       .note s { opacity: .6; }
@@ -144,12 +156,17 @@ with st.sidebar:
 
 agent_key, log_key = f"agent:{user_id}", f"log:{user_id}"
 if agent_key not in st.session_state:
-    st.session_state[agent_key] = ChatAgent(memory, chat_llm, user_id, recall_limit=settings.search_limit)
+    st.session_state[agent_key] = ChatAgent(
+        memory, chat_llm, user_id,
+        recall_limit=settings.search_limit, min_score=settings.recall_min_score,
+    )
     st.session_state[log_key] = []
 agent: ChatAgent = st.session_state[agent_key]
 chat_log: list[dict] = st.session_state[log_key]
 
-chat_col, mem_col = st.columns([3, 2], gap="large")
+chat_tab, analytics_tab = st.tabs(["Chat", "Analytics"])
+with chat_tab:
+    chat_col, mem_col = st.columns([3, 2], gap="large")
 
 # -- chat --------------------------------------------------------------------------
 with chat_col:
@@ -224,3 +241,8 @@ with mem_col:
             old, new = escape(h["old_text"] or ""), escape(h["new_text"] or "")
             body = f"<s>{old}</s> &rarr; {new}" if old and new else (f"<s>{old}</s>" if old else new)
             st.markdown(f'<div class="hist">{tag(h["event"])}{body}</div>', unsafe_allow_html=True)
+
+# -- analytics ---------------------------------------------------------------------
+with analytics_tab:
+    analytics.render(memory.metrics.for_user(user_id), len(memory.get_all(user_id)),
+                     settings.recall_min_score)

@@ -19,14 +19,16 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Literal
 
-from mnemo import prompts
+from mnemo import guard, prompts
 from mnemo.embeddings import Embedder
 from mnemo.history import HistoryLog
 from mnemo.llm import LLM, LLMOutputError, parse_json
+from mnemo.metrics import MetricsLog
 from mnemo.store import MemoryRecord, QdrantStore
 
 log = logging.getLogger("mnemo")
@@ -64,11 +66,13 @@ class Memory:
         *,
         strategy: Strategy = "smart",
         candidates_per_query: int = 5,
+        metrics: MetricsLog | None = None,
     ):
         self.llm = llm
         self.embedder = embedder
         self.store = store
         self.history = history or HistoryLog(":memory:")
+        self.metrics = metrics or MetricsLog(":memory:")
         self.strategy = strategy
         self.candidates_per_query = candidates_per_query
 
@@ -88,27 +92,51 @@ class Memory:
             api_key=s.qdrant_api_key,
             path=s.qdrant_path,
         )
-        return cls(llm, embedder, store, HistoryLog(s.history_db), **kwargs)
+        return cls(llm, embedder, store, HistoryLog(s.history_db), metrics=MetricsLog(s.history_db), **kwargs)
 
     # -- public API --------------------------------------------------------------
-    def add(self, messages: str | Messages, user_id: str) -> list[MemoryEvent]:
-        """Learn from a message or conversation. Returns the changes made to memory."""
+    def add(
+        self, messages: str | Messages, user_id: str, *, stats: dict | None = None
+    ) -> list[MemoryEvent]:
+        """Learn from a message or conversation. Returns the changes made to memory.
+
+        If `stats` is given it is filled with timings (ms) and the number of facts found.
+        """
+        stats = {} if stats is None else stats
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
 
+        t0 = time.perf_counter()
         facts = self.extract_facts(messages)
+        user_text = "\n".join(m["content"] for m in messages if m["role"] == "user")
+        facts, blocked = guard.filter_facts(facts, user_text)
+        if blocked:
+            log.warning("Blocked %d fact(s) from a suspected prompt injection: %s", len(blocked), blocked)
+        stats["extract_ms"] = (time.perf_counter() - t0) * 1000
+        stats["facts"] = len(facts)
+        stats["blocked"] = blocked
         if not facts:
             return []
         if self.strategy == "naive":
             return [e for e in (self._add(f, user_id) for f in facts) if e]
 
+        t1 = time.perf_counter()
         candidates = self._related_memories(facts, messages, user_id)
         actions = self.decide(facts, candidates)
-        return self._apply(actions, candidates, user_id)
+        events = self._apply(actions, candidates, user_id)
+        stats["decide_ms"] = (time.perf_counter() - t1) * 1000
+        return events
 
-    def search(self, query: str, user_id: str, limit: int = 5) -> list[MemoryRecord]:
-        [vector] = self.embedder.embed([query])
-        return self.store.search(vector, user_id, limit)
+    def search(
+        self, query: str, user_id: str, limit: int = 5, *, min_score: float | None = None
+    ) -> list[MemoryRecord]:
+        """Memories most relevant to `query`. With `min_score`, weak matches are dropped."""
+        embed_query = getattr(self.embedder, "embed_query", None) or self.embedder.embed
+        [vector] = embed_query([query])
+        records = self.store.search(vector, user_id, limit)
+        if min_score is not None:
+            records = [r for r in records if r.score is not None and r.score >= min_score]
+        return records
 
     def get_all(self, user_id: str) -> list[MemoryRecord]:
         return self.store.list(user_id)
@@ -144,14 +172,18 @@ class Memory:
         return [f.strip() for f in facts if isinstance(f, str) and f.strip()]
 
     def decide(self, facts: list[str], candidates: list[MemoryRecord]) -> list[dict]:
-        existing = [{"id": i, "text": rec.text} for i, rec in enumerate(candidates)]
+        existing = [
+            {"id": i, "text": rec.text, "noted": (rec.updated_at or "")[:10]}
+            for i, rec in enumerate(candidates)
+        ]
         data = self._ask_json(
             [
                 {"role": "system", "content": prompts.MEMORY_UPDATE},
                 {
                     "role": "user",
-                    "content": f"EXISTING memories:\n{json.dumps(existing)}\n\n"
-                    f"NEW facts:\n{json.dumps(facts)}",
+                    "content": f"Today: {date.today().isoformat()}\n\n"
+                    f"EXISTING memories:\n{json.dumps(existing)}\n\n"
+                    f"NEW facts (learned today):\n{json.dumps(facts)}",
                 },
             ]
         )

@@ -17,6 +17,10 @@ def test_parse_json_handles_fences_and_prose():
     assert parse_json('Sure! Here you go: {"facts": []} hope that helps') == {"facts": []}
 
 
+def test_parse_json_strips_reasoning_blocks():
+    assert parse_json('<think>maybe {"x": 1}?</think> {"facts": ["a"]}') == {"facts": ["a"]}
+
+
 def test_parse_json_rejects_garbage():
     with pytest.raises(LLMOutputError):
         parse_json("no json here")
@@ -55,7 +59,8 @@ def test_contradiction_deletes_old_memory(memory, llm):
     assert texts(memory) == ["Likes pasta"]
     # the decision prompt saw the old memory under a small integer id, not a UUID
     existing = llm.calls[-1][1]["content"]
-    assert '{"id": 0, "text": "Likes pizza"}' in existing
+    assert '{"id": 0, "text": "Likes pizza", "noted": "' in existing
+    assert "Today: " in existing
 
 
 def test_update_maps_integer_id_to_real_memory(memory, llm):
@@ -146,3 +151,34 @@ def test_extraction_prompt_includes_both_roles(memory, llm):
     prompt = llm.calls[0][1]["content"]
     assert "User: hi" in prompt and "Assistant: hello" in prompt
     assert json.loads(json.dumps(llm.calls[0]))  # serialisable messages
+
+
+# -- recall cut-off and metrics ------------------------------------------------------
+def test_search_min_score_drops_weak_matches(memory, llm):
+    llm.queue({"facts": ["x"]}, {"actions": [{"event": "ADD", "text": "Likes green tea"},
+                                             {"event": "ADD", "text": "Owns a red bicycle"}]})
+    memory.add("tea and bike", "u")
+    everything = memory.search("green tea", "u", 5)
+    assert len(everything) == 2
+    top = everything[0]
+    assert top.text == "Likes green tea"
+    filtered = memory.search("green tea", "u", 5, min_score=top.score - 1e-6)
+    assert [r.text for r in filtered] == ["Likes green tea"]
+
+
+def test_search_prefers_embed_query(memory):
+    calls = []
+    memory.embedder.embed_query = lambda texts: calls.append(texts) or memory.embedder.embed(texts)
+    memory.search("hello", "u")
+    assert calls == [["hello"]]
+
+
+def test_agent_records_turn_metrics(memory, llm):
+    llm.queue({"facts": ["Name is Dave"]}, {"actions": [{"event": "ADD", "text": "Name is Dave"}]})
+    agent = ChatAgent(memory, ScriptedLLM("Hi Dave"), "u")
+    turn = agent.chat("I'm Dave")
+    m = turn.metrics
+    assert m is not None and m.adds == 1 and m.facts == 1 and m.recalled == 0
+    assert m.extract_ms >= 0 and m.decide_ms >= 0 and m.reply_ms >= 0
+    [row] = memory.metrics.for_user("u")
+    assert row["adds"] == 1 and row["user_id"] == "u"
