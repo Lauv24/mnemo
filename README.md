@@ -6,6 +6,9 @@ LLM agents forget everything when the chat window closes. **Mnemo** gives them a
 *learns, corrects itself and forgets* — like ChatGPT's memory feature, but open, inspectable and
 free to run.
 
+**[Try the live demo](https://mnemo-memory.streamlit.app)** (free tier; it may take ~30 seconds
+to wake up if nobody has used it recently).
+
 ![Mnemo web demo: the user says they no longer like pizza; the memory panel deletes "Likes pizza" and adds "Likes pasta", and a fresh conversation recalls it](docs/demo.gif)
 
 A real session (terminal client, `openai/gpt-oss-120b` on Groq, replies shortened):

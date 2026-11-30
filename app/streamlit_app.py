@@ -78,8 +78,9 @@ st.markdown(
         background: rgba(128,128,128,.14) !important; color: inherit !important; opacity: .8;
       }
       div[data-testid="stButton"] button[kind="tertiary"] {
-        opacity: .45; padding: 0 .25rem; white-space: nowrap; font-size: .8rem;
+        opacity: .45; padding: 0 .25rem; white-space: nowrap; font-size: .8rem; min-width: 0;
       }
+      div[data-testid="stButton"] button[kind="tertiary"] p { overflow: visible; text-overflow: clip; }
       div[data-testid="stButton"] button[kind="tertiary"]:hover { opacity: 1; }
     </style>
     """,
@@ -204,7 +205,7 @@ with mem_col:
     if not records:
         st.markdown('<div class="empty">Nothing remembered yet.</div>', unsafe_allow_html=True)
     for r in records:
-        text_col, btn_col = st.columns([4, 1], vertical_alignment="center")
+        text_col, btn_col = st.columns([3, 1], vertical_alignment="center")
         text_col.markdown(
             f'<div class="mem-card"><div class="mem-text">{escape(r.text)}</div>'
             f'<div class="mem-meta">{r.id[:8]} &middot; {r.updated_at[:16].replace("T", " ")}</div></div>',
