@@ -14,7 +14,7 @@ import sys
 
 from mnemo.agent import ChatAgent
 from mnemo.config import Settings
-from mnemo.llm import ConfigError, OpenAICompatibleLLM
+from mnemo.llm import ConfigError, build_llm, describe_llm
 from mnemo.memory import Memory
 
 if os.name == "nt":
@@ -46,12 +46,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         print(f"{DIM}Loading memory (first run downloads a ~70 MB embedding model)...{RESET}")
         memory = Memory.from_settings(settings)
-        chat_llm = OpenAICompatibleLLM(
-            settings.llm_base_url, settings.llm_api_key, settings.effective_chat_model
-        )
+        chat_llm = build_llm(settings, model=settings.effective_chat_model)
     except ConfigError as exc:
         print(f"{RED}{exc}{RESET}", file=sys.stderr)
         return 1
+    if settings.llm_fallbacks and not args.quiet:
+        print(f"{DIM}Models: {describe_llm(chat_llm)}{RESET}")
 
     agent = ChatAgent(
         memory, chat_llm, args.user,

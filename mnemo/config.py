@@ -25,6 +25,10 @@ class Settings:
     llm_model: str = "openai/gpt-oss-20b"
     # Model used to talk to the user. Defaults to llm_model.
     chat_model: str | None = None
+    # Free providers tried in order when the endpoint above fails (busy, rate-limited, down, out of
+    # quota): any of "freellmapi", "omniroute", "groq", "gemini". With no MNEMO_LLM_API_KEY, they
+    # are the whole chain. See mnemo/llm.py PRESETS.
+    llm_fallbacks: tuple[str, ...] = ()
 
     # Local embedding model (runs on CPU via fastembed, no API key needed).
     embed_model: str = "BAAI/bge-small-en-v1.5"
@@ -56,6 +60,9 @@ class Settings:
             llm_api_key=_env("MNEMO_LLM_API_KEY"),
             llm_model=_env("MNEMO_LLM_MODEL", defaults.llm_model),
             chat_model=_env("MNEMO_CHAT_MODEL"),
+            llm_fallbacks=tuple(
+                name.strip().lower() for name in (_env("MNEMO_LLM_FALLBACKS", "") or "").split(",") if name.strip()
+            ),
             embed_model=_env("MNEMO_EMBED_MODEL", defaults.embed_model),
             qdrant_url=_env("MNEMO_QDRANT_URL"),
             qdrant_api_key=_env("MNEMO_QDRANT_API_KEY"),

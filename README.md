@@ -65,6 +65,9 @@ work — and with an **evaluation suite that measures** whether the memory stays
   **MCP server** so Claude Desktop / Cursor / any MCP client can use it as memory.
 - **100% free to run** — Groq free tier (or Gemini / local Ollama), CPU embeddings, embedded Qdrant.
   No GPU, no Docker required.
+- **Never stuck on a rate limit** — an optional fallback chain through the free-model routers
+  [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) and [OmniRoute](https://github.com/cheaper-inference/OmniRoute)
+  (or Groq / Gemini): when one provider is busy or out of quota, the next one answers.
 
 ## How it works
 
@@ -285,6 +288,34 @@ tests/            # offline unit tests
 All settings are environment variables (see [`.env.example`](.env.example)). Swap providers by
 changing three lines — Groq, Gemini, OpenAI, OpenRouter and Ollama all work through the
 OpenAI-compatible API.
+
+### Fallback providers
+
+Free tiers hit rate limits. Add a fallback chain and mnemo moves to the next provider whenever one
+is busy, rate-limited, unreachable or out of quota, then stays on the one that works:
+
+```bash
+MNEMO_LLM_FALLBACKS=freellmapi,omniroute     # tried in this order after MNEMO_LLM_*
+```
+
+| Name | What it is | Key variable | Default model |
+|---|---|---|---|
+| `freellmapi` | [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi): local router pooling hundreds of free models; the desktop app's port is found automatically | `FREELLMAPI_KEY` | `auto` |
+| `omniroute` | [OmniRoute](https://github.com/cheaper-inference/OmniRoute): local router over the providers you connect | `OMNIROUTE_API_KEY` | `auto/best-chat` |
+| `groq` | Groq free tier | `GROQ_API_KEY` | `openai/gpt-oss-20b` |
+| `gemini` | Gemini free tier (OpenAI endpoint) | `GEMINI_API_KEY` | `gemini-flash-latest` |
+
+Override a model with `MNEMO_<NAME>_MODEL` (e.g. `MNEMO_OMNIROUTE_MODEL=auto/best-coding`), or a router
+address with `FREELLMAPI_URL` / `OMNIROUTE_URL`. Leave `MNEMO_LLM_API_KEY` empty to run on the fallbacks alone.
+Request errors (a malformed request) are raised immediately rather than retried elsewhere.
+FreeLLMAPI is never sent `response_format`, because most of its free models can't honor it; mnemo's prompts
+already ask for JSON and the parser tolerates loose output.
+
+Tested live with the conversation "I'm Priya, I live in Dublin..." then "I moved to Cork": through a broken
+primary → FreeLLMAPI → OmniRoute, through FreeLLMAPI alone and through OmniRoute alone, every run extracted
+the four facts and updated *Lives in Dublin* → *Lives in Cork*.
+
+The evals (`evals/`) deliberately use the single `MNEMO_LLM_*` endpoint, so scores stay comparable.
 
 ## Deploying the web demo
 

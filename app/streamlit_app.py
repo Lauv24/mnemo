@@ -26,7 +26,7 @@ _load_secrets_into_env()
 
 from mnemo.agent import ChatAgent  # noqa: E402  (settings must be in env first)
 from mnemo.config import Settings  # noqa: E402
-from mnemo.llm import ConfigError, OpenAICompatibleLLM  # noqa: E402
+from mnemo.llm import LLM, ConfigError, build_llm, describe_llm  # noqa: E402
 from mnemo.memory import Memory, MemoryEvent  # noqa: E402
 
 import analytics  # noqa: E402  (app/analytics.py; Streamlit puts the script folder on sys.path)
@@ -101,10 +101,10 @@ st.markdown(
 
 
 @st.cache_resource(show_spinner="Loading embedding model and vector store...")
-def load() -> tuple[Memory, OpenAICompatibleLLM, Settings]:
+def load() -> tuple[Memory, LLM, Settings]:
     settings = Settings.from_env()
     memory = Memory.from_settings(settings)
-    llm = OpenAICompatibleLLM(settings.llm_base_url, settings.llm_api_key, settings.effective_chat_model)
+    llm = build_llm(settings, model=settings.effective_chat_model)
     return memory, llm, settings
 
 
@@ -151,7 +151,7 @@ with st.sidebar:
         memory.reset(user_id)
         st.rerun()
     st.divider()
-    st.caption(f"Model  \n`{settings.llm_model}`")
+    st.caption(f"Model  \n`{describe_llm(memory.llm)}`")
     st.caption(f"Embeddings  \n`{settings.embed_model}`")
 
 agent_key, log_key = f"agent:{user_id}", f"log:{user_id}"

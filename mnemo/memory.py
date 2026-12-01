@@ -80,10 +80,10 @@ class Memory:
     def from_settings(cls, settings=None, **kwargs) -> "Memory":
         from mnemo.config import Settings
         from mnemo.embeddings import FastEmbedEmbedder
-        from mnemo.llm import OpenAICompatibleLLM
+        from mnemo.llm import build_llm
 
         s = settings or Settings.from_env()
-        llm = OpenAICompatibleLLM(s.llm_base_url, s.llm_api_key, s.llm_model)  # fails fast w/o key
+        llm = build_llm(s)  # primary endpoint + fallbacks; fails fast when nothing is configured
         embedder = FastEmbedEmbedder(s.embed_model)
         store = QdrantStore(
             embedder.dim,
